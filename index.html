@@ -35,7 +35,7 @@
   <div class="header">
     <h2 style="margin:0;">รายการสินค้ากำลังเข้าคลัง (Inbound)</h2>
     <div class="controls">
-      <input type="text" id="searchInput" placeholder="ค้นหา SKU / ชื่อสินค้า / PO..." onkeyup="renderTable()">
+      <input type="text" id="searchInput" placeholder="ค้นหา ชื่อสินค้า / สี / ขนาด..." onkeyup="renderTable()">
       <select id="monthFilter" onchange="renderTable()">
         <option value="">ทุกเดือน (ETA)</option>
       </select>
@@ -52,8 +52,8 @@
     <thead>
       <tr>
         <th>รูปภาพ</th>
-        <th>PO / SKU</th>
         <th>สินค้า</th>
+        <th>สี / ขนาด</th>
         <th>จำนวนสั่ง</th>
         <th>กำหนดเข้า (ETA)</th>
         <th>สถานะ PO</th>
@@ -131,7 +131,7 @@
     const tbody = document.getElementById('tableBody');
 
     const filtered = allItems.filter(item => {
-      const matchText = (item.sku + ' ' + item.product_name + ' ' + item.po_no).toLowerCase().includes(keyword);
+      const matchText = [item.product_name, item.color, item.size].join(' ').toLowerCase().includes(keyword);
       const matchMonth = !month || monthKey(item.eta) === month;
       const matchStatus = !statusFilter || item.sales_ready === statusFilter;
       return matchText && matchMonth && matchStatus;
@@ -151,8 +151,8 @@
       return `
         <tr>
           <td>${imgTag}</td>
-          <td><strong>${item.po_no}</strong><br><span style="color:#64748b;font-size:12px;">${item.sku}</span></td>
           <td>${item.product_name}<br><span style="color:#64748b;font-size:12px;">${item.category}</span></td>
+          <td>${item.color || '-'}<br><span style="color:#64748b;font-size:12px;">${item.size || '-'}</span></td>
           <td>${Number(item.order_qty || 0).toLocaleString()}</td>
           <td>${formatDate(item.eta)}</td>
           <td>${item.po_status}</td>
