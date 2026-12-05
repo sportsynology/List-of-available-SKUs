@@ -36,6 +36,9 @@
     <h2 style="margin:0;">รายการสินค้ากำลังเข้าคลัง (Inbound)</h2>
     <div class="controls">
       <input type="text" id="searchInput" placeholder="ค้นหา SKU / ชื่อสินค้า / PO..." onkeyup="renderTable()">
+      <select id="monthFilter" onchange="renderTable()">
+        <option value="">ทุกเดือน (ETA)</option>
+      </select>
       <select id="statusFilter" onchange="renderTable()">
         <option value="">ทุกสถานะพร้อมขาย</option>
         <option value="พร้อมขาย">พร้อมขาย</option>
@@ -85,6 +88,7 @@
       .then(res => res.json())
       .then(data => {
         allItems = data.items || [];
+        fillMonthFilter();
         renderTable();
       })
       .catch(() => {
@@ -92,21 +96,45 @@
       });
   }
 
+  // แปลงวันที่เป็น YYYY-MM-DD ตามเวลาเครื่อง (ไม่ให้วันเลื่อนจาก UTC)
   function formatDate(dateStr) {
     if (!dateStr) return '-';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
     const d = new Date(dateStr);
-    return isNaN(d) ? dateStr : d.toISOString().split('T')[0];
+    if (isNaN(d)) return dateStr;
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  }
+
+  // คืนค่า YYYY-MM ของ ETA ถ้าไม่มีวันที่คืนค่าว่าง
+  function monthKey(dateStr) {
+    const s = formatDate(dateStr);
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(0, 7) : '';
+  }
+
+  // สร้างตัวเลือกเดือนจากข้อมูลที่มีจริง
+  function fillMonthFilter() {
+    const select = document.getElementById('monthFilter');
+    const months = [...new Set(allItems.map(i => monthKey(i.eta)).filter(Boolean))].sort();
+    months.forEach(key => {
+      const [y, m] = key.split('-').map(Number);
+      const label = new Date(y, m - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+      select.add(new Option(label, key));
+    });
   }
 
   function renderTable() {
     const keyword = document.getElementById('searchInput').value.toLowerCase();
+    const month = document.getElementById('monthFilter').value;
     const statusFilter = document.getElementById('statusFilter').value;
     const tbody = document.getElementById('tableBody');
 
     const filtered = allItems.filter(item => {
       const matchText = (item.sku + ' ' + item.product_name + ' ' + item.po_no).toLowerCase().includes(keyword);
+      const matchMonth = !month || monthKey(item.eta) === month;
       const matchStatus = !statusFilter || item.sales_ready === statusFilter;
-      return matchText && matchStatus;
+      return matchText && matchMonth && matchStatus;
     });
 
     if (filtered.length === 0) {
