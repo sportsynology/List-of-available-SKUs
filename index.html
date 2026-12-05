@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Inbound Stock Tracker</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f8; color: #1e293b; margin: 0; padding: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, select { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; background: #fff; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; font-size: 14px; vertical-align: middle; }
+    th { background: #1e293b; color: #fff; font-weight: 600; }
+    img.thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; border: 1px solid #e2e8f0; cursor: pointer; }
+    .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; display: inline-block; }
+    .status-ready { background: #dcfce7; color: #166534; }
+    .status-wait { background: #fef9c3; color: #854d0e; }
+    .status-delay { background: #fee2e2; color: #991b1b; }
+    #auth-box { max-width: 340px; margin: 100px auto; background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); text-align: center; }
+  </style>
+</head>
+<body>
+
+<div id="auth-box">
+  <h3 style="margin-top:0;">กรอกรหัสเข้าดูรายการของเข้า</h3>
+  <input type="password" id="passcode" placeholder="Passcode" style="width:80%; margin-bottom:12px;">
+  <br>
+  <button onclick="checkAuth()" style="padding:8px 20px; background:#1e293b; color:#fff; border:none; border-radius:6px; cursor:pointer;">เข้าใช้งาน</button>
+</div>
+
+<div class="container" id="main-app" style="display:none;">
+  <div class="header">
+    <h2 style="margin:0;">รายการสินค้ากำลังเข้าคลัง (Inbound)</h2>
+    <div class="controls">
+      <input type="text" id="searchInput" placeholder="ค้นหา SKU / ชื่อสินค้า / PO..." onkeyup="renderTable()">
+      <select id="statusFilter" onchange="renderTable()">
+        <option value="">ทุกสถานะพร้อมขาย</option>
+        <option value="พร้อมขาย">พร้อมขาย</option>
+        <option value="รอ QC/เตรียมข้อมูล">รอ QC/เตรียมข้อมูล</option>
+        <option value="รอของเข้า">รอของเข้า</option>
+      </select>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>รูปภาพ</th>
+        <th>PO / SKU</th>
+        <th>สินค้า</th>
+        <th>จำนวนสั่ง</th>
+        <th>กำหนดเข้า (ETA)</th>
+        <th>สถานะ PO</th>
+        <th>สถานะพร้อมขาย</th>
+        <th>หมายเหตุ</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody">
+      <tr><td colspan="8" style="text-align:center;">กำลังโหลดข้อมูล...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbytPGQqnyMpUnkHcTARXg_pWkIbBSX8fAFJ7IBBwP8a9jkPPT-7UxRnRvcvwlmcV6tG/exec";
+  const ACCESS_PIN = "2026"; // เปลี่ยนรหัสผ่านตามต้องการ
+  let allItems = [];
+
+  function checkAuth() {
+    if (document.getElementById('passcode').value === ACCESS_PIN) {
+      sessionStorage.setItem('inbound_auth', '1');
+      initApp();
+    } else {
+      alert('รหัสผ่านไม่ถูกต้อง');
+    }
+  }
+
+  function initApp() {
+    document.getElementById('auth-box').style.display = 'none';
+    document.getElementById('main-app').style.display = 'block';
+    fetch(API_URL)
+      .then(res => res.json())
+      .then(data => {
+        allItems = data.items || [];
+        renderTable();
+      })
+      .catch(() => {
+        document.getElementById('tableBody').innerHTML = '<tr><td colspan="8" style="text-align:center;color:red;">โหลดข้อมูลไม่สำเร็จ</td></tr>';
+      });
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    return isNaN(d) ? dateStr : d.toISOString().split('T')[0];
+  }
+
+  function renderTable() {
+    const keyword = document.getElementById('searchInput').value.toLowerCase();
+    const statusFilter = document.getElementById('statusFilter').value;
+    const tbody = document.getElementById('tableBody');
+
+    const filtered = allItems.filter(item => {
+      const matchText = (item.sku + ' ' + item.product_name + ' ' + item.po_no).toLowerCase().includes(keyword);
+      const matchStatus = !statusFilter || item.sales_ready === statusFilter;
+      return matchText && matchStatus;
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">ไม่พบรายการ</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(item => {
+      const badgeClass = item.sales_ready === 'พร้อมขาย' ? 'status-ready' : (item.po_status === 'ล่าช้า' ? 'status-delay' : 'status-wait');
+      const imgTag = item.image_url 
+        ? `<a href="${item.image_url}" target="_blank"><img src="${item.image_url}" class="thumb" alt="product"></a>` 
+        : `<span style="color:#94a3b8;font-size:12px;">ไม่มีรูป</span>`;
+
+      return `
+        <tr>
+          <td>${imgTag}</td>
+          <td><strong>${item.po_no}</strong><br><span style="color:#64748b;font-size:12px;">${item.sku}</span></td>
+          <td>${item.product_name}<br><span style="color:#64748b;font-size:12px;">${item.category}</span></td>
+          <td>${Number(item.order_qty || 0).toLocaleString()}</td>
+          <td>${formatDate(item.eta)}</td>
+          <td>${item.po_status}</td>
+          <td><span class="badge ${badgeClass}">${item.sales_ready}</span></td>
+          <td>${item.public_note || '-'}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  if (sessionStorage.getItem('inbound_auth') === '1') initApp();
+</script>
+</body>
+</html>
