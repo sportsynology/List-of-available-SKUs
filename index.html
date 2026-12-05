@@ -124,6 +124,16 @@
     });
   }
 
+  // ลำดับ: ยังไม่ถึงคลัง (ETA ใกล้ก่อน) > ยังไม่มี ETA > ถึงคลังแล้ว (เข้าล่าสุดก่อน)
+  function compareEta(a, b) {
+    const group = i => i.po_status === 'ถึงคลัง' ? 2 : (monthKey(i.eta) ? 0 : 1);
+    const g = group(a) - group(b);
+    if (g) return g;
+    const day = v => v ? formatDate(v) : '';
+    if (group(a) === 2) return day(b.actual_arrival || b.eta).localeCompare(day(a.actual_arrival || a.eta));
+    return day(a.eta).localeCompare(day(b.eta));
+  }
+
   function renderTable() {
     const keyword = document.getElementById('searchInput').value.toLowerCase();
     const month = document.getElementById('monthFilter').value;
@@ -135,7 +145,7 @@
       const matchMonth = !month || monthKey(item.eta) === month;
       const matchStatus = !statusFilter || item.sales_ready === statusFilter;
       return matchText && matchMonth && matchStatus;
-    });
+    }).sort(compareEta);
 
     if (filtered.length === 0) {
       tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">ไม่พบรายการ</td></tr>';
