@@ -54,7 +54,7 @@
         <th>รูปภาพ</th>
         <th>สินค้า</th>
         <th>สี / ขนาด</th>
-        <th>จำนวนสั่ง</th>
+        <th>จำนวน</th>
         <th>กำหนดเข้า (ETA)</th>
         <th>สถานะ PO</th>
         <th>สถานะพร้อมขาย</th>
@@ -134,6 +134,18 @@
     return day(a.eta).localeCompare(day(b.eta));
   }
 
+  // ถึงคลังแล้วและมีนับจริง -> แสดงจำนวนนับจริง (ถ้าต่างจากที่สั่ง แสดงยอดสั่งเป็นตัวเล็ก) ไม่เช่นนั้นแสดงจำนวนสั่ง
+  function qtyCell(item) {
+    const fmt = v => Number(v || 0).toLocaleString();
+    const counted = item.received_qty !== '' && item.received_qty != null && !isNaN(Number(item.received_qty));
+    if (item.po_status === 'ถึงคลัง' && counted) {
+      const diff = Number(item.received_qty) !== Number(item.order_qty || 0);
+      return `<strong>${fmt(item.received_qty)}</strong>` +
+        (diff ? `<br><span style="color:#64748b;font-size:12px;">สั่ง ${fmt(item.order_qty)}</span>` : '');
+    }
+    return fmt(item.order_qty);
+  }
+
   function renderTable() {
     const keyword = document.getElementById('searchInput').value.toLowerCase();
     const month = document.getElementById('monthFilter').value;
@@ -163,7 +175,7 @@
           <td>${imgTag}</td>
           <td>${item.product_name}<br><span style="color:#64748b;font-size:12px;">${item.category}</span></td>
           <td>${item.color || '-'}<br><span style="color:#64748b;font-size:12px;">${item.size || '-'}</span></td>
-          <td>${Number(item.order_qty || 0).toLocaleString()}</td>
+          <td>${qtyCell(item)}</td>
           <td>${formatDate(item.eta)}</td>
           <td>${item.po_status}</td>
           <td><span class="badge ${badgeClass}">${item.sales_ready}</span></td>
