@@ -37,7 +37,7 @@
     <div class="controls">
       <input type="text" id="searchInput" placeholder="ค้นหา ชื่อสินค้า / สี / ขนาด..." onkeyup="renderTable()">
       <select id="monthFilter" onchange="renderTable()">
-        <option value="">ทุกเดือน (ETA)</option>
+        <option value="">ทุกเดือน (ที่ของเข้าจริง)</option>
       </select>
       <select id="statusFilter" onchange="renderTable()">
         <option value="">ทุกสถานะพร้อมขาย</option>
@@ -55,8 +55,8 @@
         <th>สินค้า</th>
         <th>สี / ขนาด</th>
         <th>จำนวน</th>
-        <th>ETA / เข้าจริง</th>
-        <th>สถานะ PO</th>
+        <th>วันที่คาดว่าของจะเข้า</th>
+        <th>วันที่ของเข้าจริง</th>
         <th>สถานะพร้อมขาย</th>
         <th>หมายเหตุ</th>
       </tr>
@@ -109,8 +109,8 @@
 
   // ถือว่าเข้าคลังแล้วเมื่อมีวันที่ Actual_Arrival
   function isArrived(item) { return formatDate(item.actual_arrival) !== '-'; }
-  // วันที่ที่ใช้จัดกลุ่มเดือน: เข้าจริงถ้ามี ไม่เช่นนั้น ETA
-  function effDate(item) { return isArrived(item) ? item.actual_arrival : item.eta; }
+  // แสดงวันที่ตามชีต ถ้าว่างให้เว้นว่าง
+  function dateCell(v) { const s = formatDate(v); return s === '-' ? '' : s; }
 
   // คืนค่า YYYY-MM ของ ETA ถ้าไม่มีวันที่คืนค่าว่าง
   function monthKey(dateStr) {
@@ -121,7 +121,7 @@
   // สร้างตัวเลือกเดือนจากข้อมูลที่มีจริง
   function fillMonthFilter() {
     const select = document.getElementById('monthFilter');
-    const months = [...new Set(allItems.map(i => monthKey(effDate(i))).filter(Boolean))].sort();
+    const months = [...new Set(allItems.map(i => monthKey(i.actual_arrival)).filter(Boolean))].sort();
     months.forEach(key => {
       const [y, m] = key.split('-').map(Number);
       const label = new Date(y, m - 1, 1).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
@@ -159,7 +159,7 @@
 
     const filtered = allItems.filter(item => {
       const matchText = [item.product_name, item.color, item.size].join(' ').toLowerCase().includes(keyword);
-      const matchMonth = !month || monthKey(effDate(item)) === month;
+      const matchMonth = !month || monthKey(item.actual_arrival) === month;
       const matchStatus = !statusFilter || item.sales_ready === statusFilter;
       return matchText && matchMonth && matchStatus;
     }).sort(compareEta);
@@ -181,8 +181,8 @@
           <td>${item.product_name}<br><span style="color:#64748b;font-size:12px;">${item.category}</span></td>
           <td>${item.color || '-'}<br><span style="color:#64748b;font-size:12px;">${item.size || '-'}</span></td>
           <td>${qtyCell(item)}</td>
-          <td>${isArrived(item) ? formatDate(item.actual_arrival) + '<br><span style="color:#166534;font-size:12px;">เข้าจริง</span>' : formatDate(item.eta)}</td>
-          <td>${isArrived(item) ? 'ถึงคลัง' : item.po_status}</td>
+          <td>${dateCell(item.eta)}</td>
+          <td>${dateCell(item.actual_arrival)}</td>
           <td><span class="badge ${badgeClass}">${item.sales_ready}</span></td>
           <td>${item.public_note || '-'}</td>
         </tr>
