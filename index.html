@@ -34,6 +34,15 @@
     td.prod { min-width: 120px; }
     h2.title { margin: 0; font-size: 22px; line-height: 1.3; }
 
+    /* จอคอมพิวเตอร์: ตรึงหัวตาราง */
+    @media (min-width: 1025px) {
+      .table-wrap { overflow: visible; }
+      .table-wrap table { overflow: visible; min-width: 0; }
+      thead th { position: sticky; top: 0; z-index: 2; }
+      thead th:first-child { border-top-left-radius: 8px; }
+      thead th:last-child { border-top-right-radius: 8px; }
+    }
+
     /* Tablet */
     @media (max-width: 1024px) {
       body { padding: 14px; }
